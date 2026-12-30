@@ -2755,6 +2755,10 @@ function renderExerciseCard(ex, exDraft, coach, ssLetter, partnerSetsCount, posI
     </span>
   ` : '';
 
+  const warmupRestHint = warmups.length > 1
+    ? 'Repos : 30–45 s entre montées · 1m30–2m avant S1'
+    : 'Repos : 1 min avant S1 (sans forcer)';
+
   const warmupHtml = warmups.length ? `
     <div class="warmup-box">
       <div class="warmup-head">
@@ -2769,6 +2773,7 @@ function renderExerciseCard(ex, exDraft, coach, ssLetter, partnerSetsCount, posI
           </button>`;
         }).join('')}
       </div>
+      <div style="font-size:11px;color:#fcd34d;opacity:0.88;margin-top:6px">⏱️ ${warmupRestHint}</div>
     </div>
   ` : '';
 
@@ -3648,6 +3653,12 @@ function resetCustomProgram() {
 const timerState = { running: false, endTime: 0, totalSec: 90, interval: null, finished: false };
 
 function startTimer(sec, triggerIos) {
+  if (triggerIos && autoIosTimer) {
+    // Le chrono tourne nativement sur l'iPhone : on n'affiche pas la barre flottante dans l'appli
+    document.getElementById('timer-dock').classList.remove('show', 'finished');
+    launchIosTimer(sec);
+    return;
+  }
   timerState.totalSec = sec;
   timerState.endTime = Date.now() + sec * 1000;
   timerState.running = true;
@@ -3658,9 +3669,6 @@ function startTimer(sec, triggerIos) {
   clearInterval(timerState.interval);
   timerState.interval = setInterval(updateTimerUI, 250);
   renderTopTimerIcon();
-  if (triggerIos && autoIosTimer) {
-    launchIosTimer(sec);
-  }
 }
 
 function addTimer(sec) {
@@ -3691,7 +3699,7 @@ function toggleTimerDock() {
     dock.classList.add('show');
     if (!timerState.running) {
       document.getElementById('timer-readout').textContent = '01:30';
-      document.getElementById('timer-status').textContent = 'Choisis une durée';
+      document.getElementById('timer-status').textContent = autoIosTimer ? 'Lance directement ton minuteur iPhone' : 'Choisis une durée';
     }
   }
 }

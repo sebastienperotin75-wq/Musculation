@@ -457,6 +457,7 @@
   body.sandbox .test-bar { display: flex; position: fixed; z-index: 60; top: 0; left: 0; right: 0; padding: calc(8px + var(--safe-top)) 14px 8px; align-items: center; justify-content: space-between; gap: 12px; background: var(--yellow); color: #15181D; font-size: 14px; font-weight: 700; }
   .test-bar button { border: none; border-radius: 9px; background: #15181D; color: #F3F1EA; min-height: 40px; padding: 0 15px; font-weight: 700; font-size: 14px; }
   body.sandbox .toast { top: calc(66px + var(--safe-top)); }
+  .superset-header span:first-child { white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -657,7 +658,7 @@
 <input type="file" id="import-input" accept="application/json,.json,text/plain,.txt" class="hidden" onchange="handleImport(event)">
 
 <script>// === 1. MANIFESTE PWA (généré ici : l'appli tient dans un seul fichier) ===
-const APP_VERSION = '6.1';
+const APP_VERSION = '6.2';
 (function setupPwaManifest() {
   if (!location.protocol.startsWith('http')) return;
   const url = location.origin + location.pathname;
@@ -909,8 +910,10 @@ const DAYS = [
         tip: 'Pause 1 s en haut, descente contrôlée. Dégressif −30 % après S3.' },
       { id: 'seated_leg_curl', name: 'Leg curl assis', sets: 4, min: 10, max: 12, rest: 90, equip: 'matrix', defW: 59, muscle: 'Ischios', warmup: null,
         tip: 'Bassin calé, étirement complet des ischios, descente lente.' },
-      { id: 'rdl_db', name: 'Soulevé de terre roumain (haltères)', sets: 3, min: 8, max: 12, rest: 120, equip: 'db', defW: 18, muscle: 'Ischios', warmup: 'light', heavy: true,
-        tip: 'Dos plat, recule les hanches, haltères le long des cuisses. Descends jusqu\'à sentir l\'étirement des ischios.' }
+      { id: 'rdl_db', name: 'Soulevé de terre roumain (haltères)', sets: 3, min: 8, max: 12, rest: 120, equip: 'db', defW: 18, muscle: 'Ischios', superset: 'Superset Épaules (A)', warmup: 'light', heavy: true,
+        tip: 'Dos plat, recule les hanches, haltères le long des cuisses. Descends jusqu\'à sentir l\'étirement des ischios.' },
+      { id: 'lat_raise_db', name: 'Élévation latérale haltères', sets: 3, min: 12, max: 20, rest: 0, equip: 'db', defW: 8, muscle: 'Épaules (côté)', superset: 'Superset Épaules (B)', warmup: null,
+        tip: 'Assis sur un banc, pendant le repos du soulevé de terre roumain. Léger et propre.' }
     ]
   },
   {
@@ -1413,7 +1416,7 @@ function renderAddExercise() {
   const inDay = new Set(getDayDef(addCtx.root).exercises.map(e => e.id));
   const removed = (db.progEdits[addCtx.root] || {}).removed || [];
   const base = DAYS.find(d => d.id === addCtx.root).exercises.filter(e => removed.includes(e.id));
-  const pool = base.concat(Object.values(LIB)).filter(e => !inDay.has(e.id));
+  const pool = base.concat(Object.values(LIB).filter(e => !base.some(b => b.id === e.id))).filter(e => !inDay.has(e.id));
   const muscles = [...new Set(pool.map(e => e.muscle))];
   const list = pool.filter(e => !addCtx.muscle || e.muscle === addCtx.muscle);
   document.getElementById('add-body').innerHTML = `
@@ -1433,7 +1436,8 @@ function renderAddExercise() {
 function addExerciseToDay(exId) {
   const ed = db.progEdits[addCtx.root] = db.progEdits[addCtx.root] || {};
   ed.removed = (ed.removed || []).filter(x => x !== exId);
-  if (LIB[exId]) ed.added = [...new Set([...(ed.added || []), exId])];
+  const native = DAYS.find(d => d.id === addCtx.root).exercises.some(e => e.id === exId);
+  if (LIB[exId] && !native) ed.added = [...new Set([...(ed.added || []), exId])];
   closeModal('add-modal');
   rebuildUntouchedExercises();
   saveDB();
@@ -2721,7 +2725,7 @@ function getDayDef(dayId) {
   const base = DAYS.find(x => x.id === root).exercises;
   const ed = db.progEdits[root] || {};
   const removed = ed.removed || [];
-  const list = base.filter(e => !removed.includes(e.id)).concat((ed.added || []).map(id => LIB[id]).filter(Boolean).map(e => ({ ...e, fromLib: true })));
+  const list = base.filter(e => !removed.includes(e.id)).concat((ed.added || []).filter(id => !base.some(b => b.id === id)).map(id => LIB[id]).filter(Boolean).map(e => ({ ...e, fromLib: true })));
   // Superset dont l'autre moitié a été retirée : l'exercice redevient normal
   const keys = list.map(supersetKey);
   const exercises = list.map((e, i) => {
@@ -3927,7 +3931,7 @@ function renderWorkout() {
         const a = byBase[unit[0]];
         bodyHtml += `
           <div class="superset-box">
-            <div class="superset-header"><span>${supersetKey(a)}</span><span>B pendant le repos de A, sans chrono</span></div>
+            <div class="superset-header"><span>${supersetKey(a)}</span><span>B pendant le repos de A</span></div>
             ${cards}
           </div>
         `;
